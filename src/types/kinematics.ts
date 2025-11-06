@@ -61,6 +61,7 @@ export interface KinematicsState {
   isPanning: boolean;
   rotationHistory: RotationData[];
   showRotationGraph: boolean;
+  gridSnap: boolean;
 }
 
 export interface KinematicChain {

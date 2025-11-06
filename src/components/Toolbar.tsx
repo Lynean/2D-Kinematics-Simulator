@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Link2, MousePointer, Play, Pause, Pencil, Trash2, ZoomIn, ZoomOut, Maximize, BarChart3 } from 'lucide-react';
+import { Plus, Link2, MousePointer, Play, Pause, Pencil, Trash2, ZoomIn, ZoomOut, Maximize, BarChart3, Grid3x3 } from 'lucide-react';
 import { useKinematicsStore } from '../store/kinematicsStore';
 
 export const Toolbar: React.FC = () => {
@@ -11,6 +11,7 @@ export const Toolbar: React.FC = () => {
     zoom,
     endEffectorId,
     showRotationGraph,
+    gridSnap,
     setMode, 
     setIsSimulating,
     startAnimation,
@@ -21,6 +22,7 @@ export const Toolbar: React.FC = () => {
     zoomOut,
     resetView,
     setShowRotationGraph,
+    setGridSnap,
   } = useKinematicsStore();
 
   const buttons = [
@@ -152,6 +154,19 @@ export const Toolbar: React.FC = () => {
           title="Toggle Rotation Graph"
         >
           <BarChart3 size={18} />
+        </button>
+
+        <button
+          onClick={() => setGridSnap(!gridSnap)}
+          className={`px-3 py-2 border-4 border-black font-bold font-mono text-xs transition-all ${
+            gridSnap 
+              ? 'bg-[#00FF00] text-black' 
+              : 'bg-[#FFFFFF] text-black hover:translate-x-1 hover:translate-y-1'
+          }`}
+          style={{ boxShadow: '4px 4px 0 #000000' }}
+          title={gridSnap ? "Grid Snap: ON" : "Grid Snap: OFF"}
+        >
+          <Grid3x3 size={18} />
         </button>
       </div>
     </div>

@@ -5,6 +5,7 @@ export const Canvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [linkStart, setLinkStart] = useState<string | null>(null);
   const [panStartPos, setPanStartPos] = useState<{ x: number; y: number } | null>(null);
+  const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
   
   const {
     joints,
@@ -21,6 +22,7 @@ export const Canvas: React.FC = () => {
     panX,
     panY,
     isPanning,
+    gridSnap,
     addJoint,
     addLink,
     setSelectedJoint,
@@ -33,6 +35,7 @@ export const Canvas: React.FC = () => {
     setEndEffector,
     setPan,
     setIsPanning,
+    snapToGrid,
   } = useKinematicsStore();
 
   // Transform screen coordinates to canvas coordinates
@@ -99,27 +102,97 @@ export const Canvas: React.FC = () => {
     ctx.translate(panX, panY);
     ctx.scale(zoom, zoom);
 
-    // Draw grid
-    ctx.strokeStyle = '#E0E0E0';
-    ctx.lineWidth = 1 / zoom;
-    const gridSize = 50;
+    // Draw grid with proper coordinate system
+    const gridSize = 50; // 50 pixels = 1 unit in world space
     const startX = Math.floor(-panX / zoom / gridSize) * gridSize;
     const startY = Math.floor(-panY / zoom / gridSize) * gridSize;
     const endX = Math.ceil((canvas.width - panX) / zoom / gridSize) * gridSize;
     const endY = Math.ceil((canvas.height - panY) / zoom / gridSize) * gridSize;
     
+    // Draw minor grid lines
+    ctx.strokeStyle = '#F0F0F0';
+    ctx.lineWidth = 0.5 / zoom;
     for (let i = startX; i <= endX; i += gridSize) {
+      if (i === 0) continue; // Skip origin line
       ctx.beginPath();
       ctx.moveTo(i, startY);
       ctx.lineTo(i, endY);
       ctx.stroke();
     }
     for (let i = startY; i <= endY; i += gridSize) {
+      if (i === 0) continue; // Skip origin line
       ctx.beginPath();
       ctx.moveTo(startX, i);
       ctx.lineTo(endX, i);
       ctx.stroke();
     }
+
+    // Draw major axes (X and Y)
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2 / zoom;
+    
+    // Y-axis (vertical)
+    ctx.beginPath();
+    ctx.moveTo(0, startY);
+    ctx.lineTo(0, endY);
+    ctx.stroke();
+    
+    // X-axis (horizontal)
+    ctx.beginPath();
+    ctx.moveTo(startX, 0);
+    ctx.lineTo(endX, 0);
+    ctx.stroke();
+
+    // Draw origin indicator
+    ctx.fillStyle = '#FF005C';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5 / zoom, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw axis labels and grid coordinates
+    ctx.save();
+    ctx.scale(1 / zoom, 1 / zoom);
+    ctx.fillStyle = '#000000';
+    ctx.font = '12px IBM Plex Mono';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    
+    // X-axis labels
+    for (let i = startX; i <= endX; i += gridSize) {
+      if (i === 0) continue; // Skip origin
+      const coordinate = i / gridSize;
+      ctx.fillText(`${coordinate}`, i * zoom, 5);
+    }
+    
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    
+    // Y-axis labels (note: canvas Y increases downward, so we negate for display)
+    for (let i = startY; i <= endY; i += gridSize) {
+      if (i === 0) continue; // Skip origin
+      const coordinate = -(i / gridSize); // Negate Y for standard Cartesian
+      ctx.fillText(`${coordinate}`, -5, i * zoom);
+    }
+    
+    // Draw origin label
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#FF005C';
+    ctx.font = 'bold 14px IBM Plex Mono';
+    ctx.fillText('(0, 0)', -5, 5);
+    
+    // Draw axis labels
+    ctx.font = 'bold 16px IBM Plex Mono';
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('X', endX * zoom - 20, -5);
+    
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Y', -5, startY * zoom + 20);
+    
+    ctx.restore();
 
     // Draw reachable workspace circle when drawing path
     if (mode === 'draw-path' || isDrawingPath) {
@@ -349,6 +422,14 @@ export const Canvas: React.FC = () => {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText(`J${jointIndex}`, joint.x * zoom, (joint.y - 18 / zoom) * zoom);
+      
+      // Draw coordinates (convert to grid units)
+      const coordX = (joint.x / 50).toFixed(1);
+      const coordY = (-(joint.y / 50)).toFixed(1); // Negate Y for Cartesian
+      ctx.font = '9px IBM Plex Mono';
+      ctx.fillStyle = '#666666';
+      ctx.fillText(`(${coordX}, ${coordY})`, joint.x * zoom, (joint.y - 30 / zoom) * zoom);
+      
       ctx.restore();
 
       // Draw connection count
@@ -368,6 +449,30 @@ export const Canvas: React.FC = () => {
 
     // Restore context
     ctx.restore();
+
+    // Draw snap preview when in add-joint mode (not transformed)
+    if (mode === 'add-joint' && gridSnap && mousePos) {
+      const snapped = snapToGrid(mousePos.x, mousePos.y);
+      const screenPos = canvasToScreen(snapped.x, snapped.y);
+      
+      ctx.strokeStyle = '#FF005C';
+      ctx.fillStyle = 'rgba(255, 0, 92, 0.2)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(screenPos.x, screenPos.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      // Draw coordinate text
+      const coordX = (snapped.x / 50).toFixed(1);
+      const coordY = (-(snapped.y / 50)).toFixed(1);
+      ctx.fillStyle = '#000000';
+      ctx.font = 'bold 10px IBM Plex Mono';
+      ctx.textAlign = 'center';
+      ctx.fillText(`(${coordX}, ${coordY})`, screenPos.x, screenPos.y - 20);
+    }
 
     // Draw preview link if in link mode (not transformed)
     if (mode === 'add-link' && linkStart) {
@@ -394,7 +499,14 @@ export const Canvas: React.FC = () => {
     const rect = canvas.getBoundingClientRect();
     const screenX = e.clientX - rect.left;
     const screenY = e.clientY - rect.top;
-    const { x, y } = screenToCanvas(screenX, screenY);
+    let { x, y } = screenToCanvas(screenX, screenY);
+
+    // Apply grid snapping for joint placement
+    if (mode === 'add-joint' && gridSnap) {
+      const snapped = snapToGrid(x, y);
+      x = snapped.x;
+      y = snapped.y;
+    }
 
     if (mode === 'add-joint') {
       addJoint(x, y, null);
@@ -506,6 +618,9 @@ export const Canvas: React.FC = () => {
     const screenX = e.clientX - rect.left;
     const screenY = e.clientY - rect.top;
     const { x, y } = screenToCanvas(screenX, screenY);
+
+    // Track mouse position for snap preview
+    setMousePos({ x, y });
 
     // Handle panning
     if (isPanning && panStartPos) {

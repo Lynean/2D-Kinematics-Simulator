@@ -46,8 +46,42 @@ interface KinematicsStore extends KinematicsState {
   recordRotationData: (timeStep: number) => void;
   clearRotationHistory: () => void;
   setShowRotationGraph: (show: boolean) => void;
+  setGridSnap: (snap: boolean) => void;
+  snapToGrid: (x: number, y: number) => { x: number; y: number };
 }
 
+/**
+ * Zustand store for managing the state and operations of a 2D kinematics simulator.
+ * 
+ * This store handles the creation, manipulation, and animation of kinematic chains composed of
+ * joints and links. It supports both forward kinematics (FK) and inverse kinematics (IK) solving,
+ * path planning, and real-time animation of joint configurations.
+ * 
+ * @remarks
+ * Key features:
+ * - Joint and link management with constraint validation
+ * - Forward Kinematics (FK) for unconstrained chains
+ * - Inverse Kinematics (IK) using FABRIK algorithm for constrained chains
+ * - Path planning with automatic reachability checking
+ * - Animation playback with rotation history tracking
+ * - Canvas view controls (zoom, pan)
+ * - Linear chain topology enforcement (max 2 connections per joint)
+ * - Single fixed joint constraint per kinematic chain
+ * 
+ * @example
+ * ```typescript
+ * const { addJoint, addLink, startAnimation } = useKinematicsStore();
+ * 
+ * // Create a simple 2-joint chain
+ * addJoint(100, 100, null);
+ * addJoint(200, 100, 'joint-1');
+ * addLink('joint-1', 'joint-2');
+ * 
+ * // Set constraint and animate
+ * updateJointConstraint('joint-1', { type: 'fixed' });
+ * startAnimation();
+ * ```
+ */
 export const useKinematicsStore = create<KinematicsStore>((set, get) => ({
   joints: [],
   links: [],
@@ -63,11 +97,12 @@ export const useKinematicsStore = create<KinematicsStore>((set, get) => ({
   animationSpeed: 1,
   endEffectorId: null,
   zoom: 1,
-  panX: 0,
-  panY: 0,
+  panX: typeof window !== 'undefined' ? window.innerWidth / 2 : 0,
+  panY: typeof window !== 'undefined' ? window.innerHeight / 2 : 0,
   isPanning: false,
   rotationHistory: [],
   showRotationGraph: false,
+  gridSnap: true,
 
   addJoint: (x, y, parentId) => {
     const id = `joint-${Date.now()}`;
@@ -1103,7 +1138,10 @@ export const useKinematicsStore = create<KinematicsStore>((set, get) => ({
   },
 
   resetView: () => {
-    set({ zoom: 1, panX: 0, panY: 0 });
+    // Center the origin (0,0) at the middle of the screen
+    const centerX = window.innerWidth / 2;
+    const centerY = window.innerHeight / 2;
+    set({ zoom: 1, panX: centerX, panY: centerY });
   },
 
   recordRotationData: (timeStep: number) => {
@@ -1122,5 +1160,17 @@ export const useKinematicsStore = create<KinematicsStore>((set, get) => ({
 
   setShowRotationGraph: (show: boolean) => {
     set({ showRotationGraph: show });
+  },
+
+  setGridSnap: (snap: boolean) => {
+    set({ gridSnap: snap });
+  },
+
+  snapToGrid: (x: number, y: number) => {
+    const gridSize = 50; // Same as canvas grid size
+    return {
+      x: Math.round(x / gridSize) * gridSize,
+      y: Math.round(y / gridSize) * gridSize,
+    };
   },
 }));
