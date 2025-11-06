@@ -5,6 +5,8 @@ import { PropertiesPanel } from './components/PropertiesPanel';
 import { InfoPanel } from './components/InfoPanel';
 import { PathControls } from './components/PathControls';
 import { RotationGraph } from './components/RotationGraph';
+import { SnappingDetector } from './components/SnappingDetector';
+import { TransformControls } from './components/TransformControls';
 import { Cog } from 'lucide-react';
 
 function App() {
@@ -30,6 +32,9 @@ function App() {
         </div>
       </header>
 
+      {/* Snapping Detector - Floating Top Right */}
+      <SnappingDetector />
+
       {/* Toolbar - Floating Left Side */}
       <div className="absolute top-24 left-4 z-10">
         <Toolbar />
@@ -48,6 +53,11 @@ function App() {
       {/* Path Controls - Floating Bottom Right */}
       <div className="absolute right-4 bottom-16 z-10 w-80">
         <PathControls />
+      </div>
+
+      {/* Transform Controls - Floating Bottom Left */}
+      <div className="absolute left-4 bottom-16 z-10 w-80">
+        <TransformControls />
       </div>
 
       {/* Footer - Floating Bottom */}

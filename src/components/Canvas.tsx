@@ -10,13 +10,16 @@ export const Canvas: React.FC = () => {
   const {
     joints,
     links,
+    obstacles,
     selectedJointId,
     selectedLinkId,
+    selectedObstacleId,
     mode,
     isDragging,
     drawnPath,
     isDrawingPath,
     isAnimating,
+    isTransforming,
     endEffectorId,
     zoom,
     panX,
@@ -25,13 +28,17 @@ export const Canvas: React.FC = () => {
     gridSnap,
     addJoint,
     addLink,
+    addObstacle,
     setSelectedJoint,
     setSelectedLink,
+    setSelectedObstacle,
     setIsDragging,
     moveJoint,
+    moveObstacle,
     addPathPoint,
     setIsDrawingPath,
     updateAnimation,
+    updateTransform,
     setEndEffector,
     setPan,
     setIsPanning,
@@ -73,6 +80,26 @@ export const Canvas: React.FC = () => {
       }
     };
   }, [isAnimating, updateAnimation]);
+
+  // Transform loop
+  useEffect(() => {
+    if (!isTransforming) return;
+    
+    let animationFrameId: number;
+    
+    const animate = () => {
+      updateTransform();
+      animationFrameId = requestAnimationFrame(animate);
+    };
+    
+    animationFrameId = requestAnimationFrame(animate);
+    
+    return () => {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
+    };
+  }, [isTransforming, updateTransform]);
 
   // Handle window resize
   useEffect(() => {
@@ -287,6 +314,44 @@ export const Canvas: React.FC = () => {
       });
     }
 
+    // Draw obstacles
+    obstacles.forEach((obstacle) => {
+      // Warning zone circle
+      ctx.strokeStyle = selectedObstacleId === obstacle.id ? '#FF005C' : '#FF8800';
+      ctx.fillStyle = 'rgba(255, 136, 0, 0.1)';
+      ctx.lineWidth = 3 / zoom;
+      ctx.setLineDash([10 / zoom, 10 / zoom]);
+      ctx.beginPath();
+      ctx.arc(obstacle.x, obstacle.y, obstacle.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Obstacle center point
+      ctx.fillStyle = selectedObstacleId === obstacle.id ? '#FF005C' : '#FF0000';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2 / zoom;
+      ctx.beginPath();
+      ctx.arc(obstacle.x, obstacle.y, 8 / zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Draw warning icon
+      ctx.save();
+      ctx.scale(1 / zoom, 1 / zoom);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 10px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚠', obstacle.x * zoom, obstacle.y * zoom);
+      
+      // Draw radius label
+      ctx.fillStyle = '#FF8800';
+      ctx.font = 'bold 9px IBM Plex Mono';
+      ctx.fillText(`r=${obstacle.radius.toFixed(0)}`, obstacle.x * zoom, (obstacle.y + obstacle.radius + 15 / zoom) * zoom);
+      ctx.restore();
+    });
+
     // Draw links
     links.forEach((link) => {
       const startJoint = joints.find((j) => j.id === link.startJointId);
@@ -488,7 +553,7 @@ export const Canvas: React.FC = () => {
         ctx.setLineDash([]);
       }
     }
-  }, [joints, links, selectedJointId, selectedLinkId, mode, linkStart, drawnPath, endEffectorId, zoom, panX, panY, canvasToScreen]);
+  }, [joints, links, obstacles, selectedJointId, selectedLinkId, selectedObstacleId, mode, linkStart, drawnPath, endEffectorId, zoom, panX, panY, canvasToScreen, mousePos, gridSnap, snapToGrid]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (isPanning) return; // Don't process clicks while panning
@@ -501,8 +566,8 @@ export const Canvas: React.FC = () => {
     const screenY = e.clientY - rect.top;
     let { x, y } = screenToCanvas(screenX, screenY);
 
-    // Apply grid snapping for joint placement
-    if (mode === 'add-joint' && gridSnap) {
+    // Apply grid snapping for joint and obstacle placement
+    if ((mode === 'add-joint' || mode === 'add-obstacle') && gridSnap) {
       const snapped = snapToGrid(x, y);
       x = snapped.x;
       y = snapped.y;
@@ -510,6 +575,9 @@ export const Canvas: React.FC = () => {
 
     if (mode === 'add-joint') {
       addJoint(x, y, null);
+    } else if (mode === 'add-obstacle') {
+      // Default radius of 100 pixels (2 grid units)
+      addObstacle(x, y, 100);
     } else if (mode === 'add-link') {
       const clickedJoint = joints.find((joint) => {
         const dx = joint.x - x;
@@ -566,10 +634,24 @@ export const Canvas: React.FC = () => {
 
       if (clickedLink) {
         setSelectedLink(clickedLink.id);
-      } else {
-        setSelectedJoint(null);
-        setSelectedLink(null);
+        return;
       }
+
+      const clickedObstacle = obstacles.find((obstacle) => {
+        const dx = obstacle.x - x;
+        const dy = obstacle.y - y;
+        return Math.sqrt(dx * dx + dy * dy) < obstacle.radius;
+      });
+
+      if (clickedObstacle) {
+        setSelectedObstacle(clickedObstacle.id);
+        return;
+      }
+
+      // Clear all selections
+      setSelectedJoint(null);
+      setSelectedLink(null);
+      setSelectedObstacle(null);
     }
   };
 
@@ -597,6 +679,19 @@ export const Canvas: React.FC = () => {
     }
 
     if (mode !== 'select' && mode !== 'simulate') return;
+
+    // Check for obstacle click first
+    const clickedObstacle = obstacles.find((obstacle) => {
+      const dx = obstacle.x - x;
+      const dy = obstacle.y - y;
+      return Math.sqrt(dx * dx + dy * dy) < 8 / zoom; // Click on center point
+    });
+
+    if (clickedObstacle) {
+      setSelectedObstacle(clickedObstacle.id);
+      setIsDragging(true);
+      return;
+    }
 
     const clickedJoint = joints.find((joint) => {
       const dx = joint.x - x;
@@ -643,9 +738,16 @@ export const Canvas: React.FC = () => {
       return;
     }
 
-    if (!isDragging || !selectedJointId) return;
+    if (!isDragging) return;
 
-    moveJoint(selectedJointId, x, y);
+    if (selectedObstacleId) {
+      moveObstacle(selectedObstacleId, x, y);
+      return;
+    }
+
+    if (selectedJointId) {
+      moveJoint(selectedJointId, x, y);
+    }
   };
 
   const handleMouseUp = () => {

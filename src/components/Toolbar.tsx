@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Link2, MousePointer, Play, Pause, Pencil, Trash2, ZoomIn, ZoomOut, Maximize, BarChart3, Grid3x3 } from 'lucide-react';
+import { Plus, Link2, MousePointer, Play, Pause, Pencil, Trash2, ZoomIn, ZoomOut, Maximize, BarChart3, Grid3x3, AlertTriangle, Layers, X } from 'lucide-react';
 import { useKinematicsStore } from '../store/kinematicsStore';
 
 export const Toolbar: React.FC = () => {
@@ -23,12 +23,15 @@ export const Toolbar: React.FC = () => {
     resetView,
     setShowRotationGraph,
     setGridSnap,
+    loadPreset,
+    clearAll,
   } = useKinematicsStore();
 
   const buttons = [
     { icon: MousePointer, label: 'SELECT', mode: 'select' as const },
     { icon: Plus, label: 'ADD JOINT', mode: 'add-joint' as const },
     { icon: Link2, label: 'ADD LINK', mode: 'add-link' as const },
+    { icon: AlertTriangle, label: 'ADD OBSTACLE', mode: 'add-obstacle' as const },
     { icon: Pencil, label: 'DRAW PATH', mode: 'draw-path' as const },
   ];
 
@@ -167,6 +170,27 @@ export const Toolbar: React.FC = () => {
           title={gridSnap ? "Grid Snap: ON" : "Grid Snap: OFF"}
         >
           <Grid3x3 size={18} />
+        </button>
+      </div>
+
+      {/* Preset and Clear Controls */}
+      <div className="flex gap-2 bg-white/95 backdrop-blur-sm border-4 border-black p-2" style={{ boxShadow: '6px 6px 0 #000000' }}>
+        <button
+          onClick={loadPreset}
+          className="px-3 py-2 border-4 border-black font-bold font-mono text-xs transition-all bg-[#FFEB3B] text-black hover:translate-x-1 hover:translate-y-1"
+          style={{ boxShadow: '4px 4px 0 #000000' }}
+          title="Load 5-Joint Preset"
+        >
+          <Layers size={18} />
+        </button>
+
+        <button
+          onClick={clearAll}
+          className="px-3 py-2 border-4 border-black font-bold font-mono text-xs transition-all bg-[#FF005C] text-white hover:translate-x-1 hover:translate-y-1"
+          style={{ boxShadow: '4px 4px 0 #000000' }}
+          title="Clear All"
+        >
+          <X size={18} />
         </button>
       </div>
     </div>

@@ -7,19 +7,25 @@ export const PropertiesPanel: React.FC = () => {
   const {
     joints,
     links,
+    obstacles,
     selectedJointId,
     selectedLinkId,
+    selectedObstacleId,
     endEffectorId,
     updateJointConstraint,
     deleteJoint,
     deleteLink,
+    deleteObstacle,
+    updateObstacle,
     setSelectedJoint,
     setSelectedLink,
+    setSelectedObstacle,
     setEndEffector,
   } = useKinematicsStore();
 
   const selectedJoint = joints.find((j) => j.id === selectedJointId);
   const selectedLink = links.find((l) => l.id === selectedLinkId);
+  const selectedObstacle = obstacles.find((o) => o.id === selectedObstacleId);
 
   const [constraintType, setConstraintType] = useState<ConstraintType>(
     selectedJoint?.constraint.type || 'free'
@@ -32,11 +38,63 @@ export const PropertiesPanel: React.FC = () => {
     }
   }, [selectedJoint?.id, selectedJoint?.constraint.type]);
 
-  if (!selectedJoint && !selectedLink) {
+  if (!selectedJoint && !selectedLink && !selectedObstacle) {
     return (
       <div className="border-4 border-black bg-white/95 backdrop-blur-sm p-4" style={{ boxShadow: '8px 8px 0 #000000' }}>
         <h2 className="text-xl font-bold font-mono mb-2">PROPERTIES</h2>
-        <p className="font-mono text-xs">SELECT A JOINT OR LINK TO EDIT</p>
+        <p className="font-mono text-xs">SELECT A JOINT, LINK OR OBSTACLE TO EDIT</p>
+      </div>
+    );
+  }
+
+  if (selectedObstacle) {
+    return (
+      <div className="border-4 border-black bg-white/95 backdrop-blur-sm p-4" style={{ boxShadow: '8px 8px 0 #000000' }}>
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold font-mono">OBSTACLE</h2>
+          <button
+            onClick={() => setSelectedObstacle(null)}
+            className="p-1 border-2 border-black hover:bg-gray-100"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="space-y-4 font-mono text-sm">
+          <div>
+            <p className="font-bold mb-1">POSITION</p>
+            <p>X: {(selectedObstacle.x / 50).toFixed(1)} units ({selectedObstacle.x.toFixed(0)}px)</p>
+            <p>Y: {(-(selectedObstacle.y / 50)).toFixed(1)} units ({selectedObstacle.y.toFixed(0)}px)</p>
+          </div>
+
+          <div>
+            <label className="font-bold block mb-1">WARNING RADIUS</label>
+            <input
+              type="range"
+              min="50"
+              max="300"
+              step="10"
+              value={selectedObstacle.radius}
+              onChange={(e) => updateObstacle(selectedObstacle.id, { radius: parseInt(e.target.value) })}
+              className="w-full"
+            />
+            <p className="text-xs mt-1">
+              {selectedObstacle.radius.toFixed(0)}px ({(selectedObstacle.radius / 50).toFixed(1)} units)
+            </p>
+          </div>
+
+          <button
+            onClick={() => {
+              deleteObstacle(selectedObstacle.id);
+              setSelectedObstacle(null);
+            }}
+            className="w-full px-3 py-2 border-4 border-black bg-[#FF005C] text-white font-bold hover:translate-x-1 hover:translate-y-1 transition-transform flex items-center justify-center gap-2"
+            style={{ boxShadow: '4px 4px 0 #000000' }}
+          >
+            <Trash2 size={16} />
+            DELETE OBSTACLE
+          </button>
+        </div>
       </div>
     );
   }

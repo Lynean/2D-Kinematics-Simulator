@@ -41,13 +41,43 @@ export interface RotationData {
   angle: number; // in radians
 }
 
+export interface Obstacle {
+  id: string;
+  x: number;
+  y: number;
+  radius: number; // Warning zone radius
+  isSelected: boolean;
+}
+
+export interface SnappingDetection {
+  jointId: string;
+  jointIndex: number;
+  distance: number;
+  timestamp: number;
+}
+
+export interface JointPose {
+  jointId: string;
+  x: number;
+  y: number;
+  angle: number;
+}
+
+export interface SavedPose {
+  name: string;
+  joints: JointPose[];
+  timestamp: number;
+}
+
 export interface KinematicsState {
   joints: Joint[];
   links: Link[];
+  obstacles: Obstacle[];
   selectedJointId: string | null;
   selectedLinkId: string | null;
+  selectedObstacleId: string | null;
   isDragging: boolean;
-  mode: 'add-joint' | 'add-link' | 'select' | 'simulate' | 'draw-path';
+  mode: 'add-joint' | 'add-link' | 'select' | 'simulate' | 'draw-path' | 'add-obstacle';
   isSimulating: boolean;
   drawnPath: PathPoint[];
   isDrawingPath: boolean;
@@ -62,6 +92,13 @@ export interface KinematicsState {
   rotationHistory: RotationData[];
   showRotationGraph: boolean;
   gridSnap: boolean;
+  snappingDetections: SnappingDetection[];
+  previousJointPositions: Map<string, { x: number; y: number }>;
+  poseA: SavedPose | null;
+  poseB: SavedPose | null;
+  isTransforming: boolean;
+  transformUseLongPath: Set<string>; // Joint IDs that should use long rotation path
+  linkCollisionCounts: Map<string, number>; // Track collision count per link (using connection key)
 }
 
 export interface KinematicChain {
